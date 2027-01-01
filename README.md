@@ -27,8 +27,17 @@ Tanpa piano: klik keyboard di skrin, atau tekan `A W S E D F T G Y H U J K` (ber
 Label kesukaran dalam senarai ialah anggaran untuk versi asal, dikira daripada kelajuan, chord,
 key hitam, lompatan dan panjang lagu (`app/arrange.js`).
 
+Not tangan kiri yang tidak dimainkan awak dibunyikan oleh komputer sebagai bass (boleh dimatikan di **Tetapan lain**).
+
+## Teori muzik
+
+24 pelajaran interaktif dari asas ke lanjutan: keyboard, nama not, rentak, baca staf, skala, interval, chord,
+inversion, progression, cadence, mode dan secondary dominant. Latihan dijawab dengan menekan piano.
+Kandungan ada di `app/theory.js`.
+
 ## Lagu
 
+- **Kegemaran**: tekan ♡ untuk simpan, ♥ untuk buang.
 - 11 lagu terbina, semuanya melodi domain awam.
 - **Pilihan ramai**: lagu piano terkenal yang dipilih tangan (`app/popular.js`), bukan statistik pengguna.
 - **Cari online**: muzik klasik dari [Mutopia Project](https://www.mutopiaproject.org/). Lesen setiap lagu dipaparkan dalam app.

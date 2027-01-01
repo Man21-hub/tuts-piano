@@ -61,11 +61,12 @@ export class Stage {
     return (y < this.ky + this.kh * .62 ? hit(true) : null) ?? hit(false);
   }
 
-  draw({ engine = null, pressed, solfa }) {
+  // marks: key yang ditunjuk dalam pelajaran; names: papar nama C pada keyboard.
+  draw({ engine = null, pressed, solfa, marks = null, names = true }) {
     if (!this.w) return;
     const { g, w, ky } = this, now = performance.now();
     g.fillStyle = COL.bg; g.fillRect(0, 0, w, this.h);
-    const guide = new Map();
+    const guide = new Map(marks || []);
     if (engine && ky > 0) {
       for (const [m, k] of this.keys) {
         if (isBlack(m)) { g.fillStyle = COL.lane; g.fillRect(k.x, 0, k.w, ky); }
@@ -75,7 +76,7 @@ export class Stage {
       const targets = engine.targets();
       if (targets.length && targets[0].t - engine.time < .5 * engine.speed) for (const n of targets) guide.set(n.m, n.hand);
     }
-    this.drawKeys(pressed, guide, solfa, now);
+    this.drawKeys(pressed, guide, solfa, now, names);
     this.pops = this.pops.filter(p => now - p.at < 650);
     g.textAlign = 'center';
     for (const p of this.pops) {
@@ -102,7 +103,7 @@ export class Stage {
       if (!k) continue;
       const bottom = ky - (n.t - e.time) * pps, h = Math.max(20, n.d * pps - 4), y = bottom - h;
       const x = k.x + 2, tw = k.w - 4;
-      const main = n.mine || e.mode === 'demo';
+      const main = n.mine || (e.mode === 'demo' && !n.backing);
       g.globalAlpha = n.state === 'hit' ? .35 : n.state === 'missed' ? .45 : 1;
       g.fillStyle = n.state === 'hit' ? COL.ok : n.state === 'missed' ? COL.bad : main ? COL[n.hand] : COL.auto;
       g.beginPath(); g.roundRect(x, y, tw, h, Math.min(6, tw / 3)); g.fill();
@@ -117,7 +118,7 @@ export class Stage {
     g.restore(); g.globalAlpha = 1;
   }
 
-  drawKeys(pressed, guide, solfa, now) {
+  drawKeys(pressed, guide, solfa, now, names) {
     const { g, ky, kh, w } = this;
     const pulse = .72 + .28 * Math.sin(now / 160);
     for (const black of [false, true]) for (const [m, k] of this.keys) {
@@ -136,7 +137,7 @@ export class Stage {
       }
       if (tint) { g.globalAlpha = alpha; g.fillStyle = tint; g.fill(); g.globalAlpha = 1; }
       if (black) { g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke(); }
-      const show = guide.has(m) || pressed.has(m) || m % 12 === 0;
+      const show = guide.has(m) || pressed.has(m) || (names && m % 12 === 0);
       if (show && k.w > 11) {
         const label = m % 12 === 0 && !solfa ? fullName(m) : noteName(m, solfa);
         g.textAlign = 'center';

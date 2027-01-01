@@ -5,7 +5,7 @@ const PERFECT = 0.08, GOOD = 0.2, EARLY_WAIT = 0.8, LEAD = 2.5;
 export class Engine {
   constructor(song, { mode = 'wait', hand = 'both', speed = 1, anyOctave = false } = {}, on = {}) {
     Object.assign(this, { mode, speed, anyOctave, on });
-    this.notes = song.notes.map(n => ({ ...n, mine: mode !== 'demo' && (hand === 'both' || n.hand === hand), state: 'pending' }));
+    this.notes = song.notes.map(n => ({ ...n, mine: mode !== 'demo' && !n.backing && (hand === 'both' || n.hand === hand), state: 'pending' }));
     this.duration = this.notes.reduce((m, n) => Math.max(m, n.t + n.d), 0);
     this.seek(0);
   }

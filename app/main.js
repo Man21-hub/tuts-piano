@@ -5,7 +5,8 @@ import { Engine } from './engine.js';
 import { Stage, rangeFor } from './stage.js';
 import { fullName, noteName } from './notes.js';
 import * as sound from './sound.js';
-import { arrange, difficulty, levelOf } from './arrange.js';
+import { arrange, backing, difficulty, levelOf } from './arrange.js';
+import { Learn } from './learn.js';
 import { POPULAR_BUILTIN, POPULAR_ONLINE } from './popular.js';
 import { searchOnline, fetchSongs, byline } from './mutopia-client.js';
 import { load, save, mySongs, addSong, removeSong } from './store.js';
@@ -19,13 +20,15 @@ const TIER_INFO = { easy: 'Melodi sahaja, satu not pada satu masa', medium: 'Mel
 const MODE = { wait: 'Tunggu saya', rhythm: 'Ikut rentak', demo: 'Dengar dulu' };
 const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 
-const prefs = { tier: 'easy', tab: 'all', sort: 'easy', mode: 'wait', hand: 'R', speed: 1, solfa: false, anyOctave: false, full: false, echo: false, song: 'mary', ...load('prefs', {}) };
+const prefs = { tier: 'easy', tab: 'all', sort: 'easy', mode: 'wait', hand: 'R', speed: 1, bass: true, solfa: false, anyOctave: false, full: false, echo: false, song: 'mary', ...load('prefs', {}) };
 let best = load('best', {});
 let own = [];
+const favs = new Set(load('favs', [])); // id lagu, atau alamat Mutopia jika belum dimuat turun
 let engine = null, paused = false, seeking = false;
 const pressed = new Set();
 const mini = new Stage($('mini')), stage = new Stage($('stage'));
 mini.setRange([36, 96]);
+const learn = new Learn({ list: $('l-list'), lesson: $('l-lesson'), solfa: () => prefs.solfa, onProgress: () => { $('n-learn').textContent = learn.progress; } });
 
 // ---------- Input: piano, tetikus, papan kekunci ----------
 function onNote(m, vel, source = 'piano') {
@@ -36,7 +39,7 @@ function onNote(m, vel, source = 'piano') {
   }
   pressed.add(m);
   if (source !== 'piano' || prefs.echo) sound.noteOn(m, vel);
-  if (!engine) { $('heard').textContent = `Dikesan: ${fullName(m)} (${noteName(m, true)})`; return; }
+  if (!engine) { $('heard').textContent = `Dikesan: ${fullName(m)} (${noteName(m, true)})`; const f = learn.note(m); if (f) mini.flash(m, f); return; }
   if (paused) return;
   const r = engine.press(m);
   if (!r) return;
@@ -90,7 +93,11 @@ addEventListener('pointerdown', sound.unlockSound, { capture: true });
 // ---------- Senarai lagu ----------
 const allSongs = () => [...own, ...SONGS];
 const current = () => allSongs().find(s => s.id === prefs.song) || SONGS[0];
-const version = (s, tier = prefs.tier) => ({ ...s, notes: arrange(s.notes, tier) });
+// `played` = not untuk pengguna; `notes` termasuk iringan yang dibunyikan komputer.
+const version = s => {
+  const played = arrange(s.notes, prefs.tier);
+  return { ...s, played, notes: [...played, ...backing(s.notes, played)].sort((a, b) => a.t - b.t || a.m - b.m) };
+};
 const bestKey = s => prefs.tier === 'hard' ? s.id : `${s.id}:${prefs.tier}`; // rekod berasingan bagi setiap tahap
 const scores = new Map();
 const scoreOf = s => { if (!scores.has(s.id)) scores.set(s.id, difficulty(s.notes)); return scores.get(s.id); };
@@ -99,8 +106,8 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 
 function catalogue() {
   const sources = new Set(own.map(s => s.source).filter(Boolean)), famous = new Set(POPULAR_ONLINE.map(p => p.path));
-  const entries = allSongs().map(s => ({ song: s, title: s.title, by: s.by, score: scoreOf(s), own: own.includes(s), popular: POPULAR_BUILTIN.has(s.id) || famous.has(s.source) }));
-  for (const p of POPULAR_ONLINE) if (!sources.has(p.path)) entries.push({ item: p, title: p.title, by: byline(p), score: p.score, popular: true });
+  const entries = allSongs().map(s => ({ song: s, title: s.title, by: s.by, score: scoreOf(s), own: own.includes(s), fav: favs.has(s.id), popular: POPULAR_BUILTIN.has(s.id) || famous.has(s.source) }));
+  for (const p of POPULAR_ONLINE) if (!sources.has(p.path)) entries.push({ item: p, title: p.title, by: byline(p), score: p.score, popular: true, fav: favs.has(p.path) });
   return entries;
 }
 function renderList() {
@@ -110,7 +117,7 @@ function renderList() {
     .filter(e => prefs.tab === 'all' || e[prefs.tab])
     .filter(e => `${e.title} ${e.by}`.toLowerCase().includes(query)).sort(order);
   $('list').replaceChildren(...found.map(e => {
-    const li = el('li'), b = el('button'), name = el('span'), by = el('small', e.by), level = levelOf(e.score);
+    const li = el('li'), b = el('button', null, 'pick'), name = el('span'), by = el('small', e.by), level = levelOf(e.score);
     b.type = 'button';
     b.setAttribute('aria-pressed', e.song === cur);
     if (e.popular && prefs.tab !== 'popular') by.append(el('i', 'Pilihan ramai'));
@@ -120,36 +127,73 @@ function renderList() {
       const n = best[bestKey(e.song)] || 0, stars = el('span', starText(n), n ? 'stars' : 'stars none');
       stars.setAttribute('aria-label', n ? `${n} bintang` : 'Belum dimainkan');
       b.append(stars);
-      b.onclick = () => { select(e.song); [...$('list').querySelectorAll('button')].forEach(o => o.setAttribute('aria-pressed', o === b)); };
+      b.onclick = () => { select(e.song); [...$('list').querySelectorAll('.pick')].forEach(o => o.setAttribute('aria-pressed', o === b)); };
     } else {
       const act = el('em', 'Tambah');
       b.append(act);
       b.onclick = () => acquire(e.item, b, act);
     }
-    li.append(b); return li;
+    li.append(b, heart(e.song?.id ?? e.item.path, e.title)); return li;
   }));
-  if (!found.length) $('list').append(el('p', prefs.tab === 'own' && !own.length ? 'Belum ada. Cari online atau tambah fail MIDI.' : 'Tiada dalam senarai ini. Tekan Enter untuk cari online.'));
-  for (const t of $('tabs').children) t.setAttribute('aria-pressed', t.dataset.tab === prefs.tab);
+  if (!found.length) $('list').append(el('p', prefs.tab === 'own' && !own.length ? 'Belum ada. Cari online atau tambah fail MIDI.' : prefs.tab === 'fav' && !favs.size ? 'Belum ada. Tekan ♡ pada mana-mana lagu untuk simpan di sini.' : 'Tiada dalam senarai ini. Tekan Enter untuk cari online.'));
   $('sort').value = prefs.sort;
+  $('n-fav').textContent = favs.size || '';
+  $('n-own').textContent = own.length || '';
+  $('n-learn').textContent = learn.progress;
+}
+function toggleFav(key) {
+  if (!favs.delete(key)) favs.add(key);
+  save('favs', [...favs]);
+  renderList(); renderSetup();
+}
+function heart(key, title) {
+  const on = favs.has(key), b = el('button', on ? '♥' : '♡', 'heart');
+  b.type = 'button';
+  b.title = on ? 'Buang dari kegemaran' : 'Tambah ke kegemaran';
+  b.setAttribute('aria-label', `${b.title}: ${title}`);
+  b.classList.toggle('on', on);
+  b.onclick = () => toggleFav(key);
+  return b;
+}
+const VIEWS = { all: 'Semua lagu', popular: 'Pilihan ramai', fav: 'Kegemaran', own: 'Lagu saya', online: 'Cari online', learn: 'Teori muzik' };
+function showView(tab) {
+  if (!VIEWS[tab]) tab = 'all';
+  prefs.tab = tab; savePrefs();
+  const learning = tab === 'learn', web = tab === 'online';
+  $('v-learn').hidden = !learning; $('v-songs').hidden = learning;
+  $('library').classList.toggle('learning', learning);
+  $('list').hidden = $('sorting').hidden = web; $('online').hidden = !web;
+  $('find').querySelector('button').hidden = !web;
+  $('search').placeholder = web ? 'Nama lagu atau komposer' : 'Cari dalam senarai, Enter untuk cari online';
+  $('songs-h').textContent = VIEWS[tab];
+  for (const b of $('nav').querySelectorAll('button')) b.toggleAttribute('aria-current', b.dataset.tab === tab);
+  renderList();
+  $('scroll').scrollTop = 0;
+  if (learning) learn.show(); else learn.hide();
 }
 function select(s) { prefs.song = s.id; savePrefs(); renderSetup(); }
-$('tabs').onclick = e => { if (e.target.dataset.tab) { prefs.tab = e.target.dataset.tab; savePrefs(); renderList(); $('scroll').scrollTop = 0; } };
+$('nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) showView(b.dataset.tab); };
 $('sort').onchange = e => { prefs.sort = e.target.value; savePrefs(); renderList(); $('scroll').scrollTop = 0; };
 
 function renderSetup() {
   const s = current(), v = version(s);
-  const hands = new Set(v.notes.map(n => n.hand));
+  const hands = new Set(v.played.map(n => n.hand));
   for (const r of setup.elements.hand) r.disabled = r.value !== 'both' && !hands.has(r.value);
   $('s-title').textContent = s.title;
-  $('s-info').textContent = `${clock(length(v) / prefs.speed)} minit, ${v.notes.length} not. Versi asal: ${LEVEL[levelOf(scoreOf(s))].toLowerCase()}`;
+  $('s-info').textContent = `${clock(length(v) / prefs.speed)} minit, ${v.played.length} not. Versi asal: ${LEVEL[levelOf(scoreOf(s))].toLowerCase()}`;
   setup.elements.tier.value = prefs.tier;
   $('s-tier').textContent = TIER_INFO[prefs.tier];
   setup.elements.mode.value = prefs.mode;
   setup.elements.hand.value = hands.has(prefs.hand) ? prefs.hand : 'both';
   setup.elements.speed.value = prefs.speed;
-  for (const k of ['solfa', 'anyOctave', 'full', 'echo']) setup.elements[k].checked = prefs[k];
+  for (const k of ['bass', 'solfa', 'anyOctave', 'full', 'echo']) setup.elements[k].checked = prefs[k];
   $('s-speed').textContent = `${Math.round(prefs.speed * 100)}%`;
   $('remove').hidden = !own.includes(s);
+  const fav = favs.has(s.id);
+  $('s-fav').textContent = fav ? '♥' : '♡';
+  $('s-fav').classList.toggle('on', fav);
+  $('s-fav').title = fav ? 'Buang dari kegemaran' : 'Tambah ke kegemaran';
+  $('s-fav').setAttribute('aria-label', $('s-fav').title);
   $('s-credit').hidden = !s.info;
   if (s.info) Object.assign($('s-credit').firstChild, { href: s.info, textContent: `Mutopia, ${s.license}` });
 }
@@ -162,11 +206,13 @@ setup.addEventListener('input', e => {
 });
 setup.addEventListener('submit', e => { e.preventDefault(); start(); });
 $('search').oninput = renderList;
+$('s-fav').onclick = () => toggleFav(current().id);
 $('remove').onclick = async () => {
   const s = current();
   if (!confirm(`Buang “${s.title}” daripada senarai?`)) return;
   await removeSong(s.id);
   own = own.filter(o => o !== s);
+  if (favs.delete(s.id)) save('favs', [...favs]);
   for (const k of [s.id, `${s.id}:easy`, `${s.id}:medium`]) delete best[k];
   save('best', best);
   prefs.song = SONGS[0].id; savePrefs(); renderList(); renderSetup();
@@ -180,12 +226,12 @@ for (const name of ['Beethoven', 'Bach', 'Mozart', 'Chopin', 'Schumann', 'Satie'
   $('composers').append(b);
 }
 async function findOnline(q, start = 0) {
+  if (prefs.tab !== 'online') showView('online');
   const run = online.run + 1;
   online = { q, start, run };
   if (!start) $('results').replaceChildren();
   $('more').hidden = true;
   $('on-msg').textContent = `Mencari “${q}”…`;
-  if (!start) $('online').scrollIntoView({ block: 'start' });
   let found;
   try { found = await searchOnline(q, start, $('piano-only').checked); }
   catch { if (run === online.run) $('on-msg').textContent = 'Tak dapat hubungi Mutopia. Semak internet dan cuba lagi.'; return; }
@@ -198,6 +244,7 @@ async function findOnline(q, start = 0) {
 function resultRow(item) {
   const li = el('li'), b = el('button'), name = el('span');
   b.type = 'button';
+  b.className = 'pick';
   name.append(el('b', item.title), el('small', [item.by, item.opus, item.instrument].filter(Boolean).join(', ')));
   const act = el('em', own.some(s => s.source === item.path) ? 'Sudah ada' : 'Tambah');
   b.append(name, act);
@@ -213,6 +260,7 @@ async function acquire(item, b, act) {
     finally { b.disabled = false; }
     try { for (const s of songs) await addSong(s); } catch { toast('Lagu boleh dimainkan sekarang, tetapi tidak dapat disimpan.'); }
     own.unshift(...songs);
+    if (favs.delete(item.path)) { songs.forEach(s => favs.add(s.id)); save('favs', [...favs]); }
     toast(songs.length > 1 ? `${songs.length} bahagian ditambah ke senarai awak.` : `“${item.title}” ditambah ke senarai awak.`);
   }
   act.textContent = 'Sudah ada';
@@ -220,7 +268,7 @@ async function acquire(item, b, act) {
   const was = b.getBoundingClientRect().top; // kekalkan kedudukan skrol walaupun senarai di atas bertambah
   renderList(); renderSetup();
   // Baris dalam senarai utama dibina semula; ikut baris baru jika yang lama sudah tiada.
-  const row = b.isConnected ? b : $('list').querySelector('[aria-pressed=true]');
+  const row = b.isConnected ? b : $('list').querySelector('.pick[aria-pressed=true]');
   if (row) $('scroll').scrollTop += row.getBoundingClientRect().top - was;
 }
 $('find').onsubmit = e => { e.preventDefault(); const q = $('search').value.trim(); if (q) findOnline(q); else $('search').focus(); };
@@ -230,9 +278,9 @@ $('piano-only').onchange = () => { if (online.q) findOnline(online.q); };
 // ---------- Permainan ----------
 function start() {
   const s = current();
-  sound.unlockSound(); sound.allOff();
+  sound.unlockSound(); sound.allOff(); learn.hide();
   engine = new Engine(version(s), { mode: prefs.mode, hand: setup.elements.hand.value, speed: prefs.speed, anyOctave: prefs.anyOctave }, {
-    auto: n => { sound.noteOn(n.m, engine.mode === 'demo' ? 85 : 55, n.d / engine.speed); stage.flash(n.m, engine.mode === 'demo' ? n.hand : 'auto'); },
+    auto: n => { if (prefs.bass || engine.mode === 'demo') sound.noteOn(n.m, engine.mode === 'demo' ? 85 : 75, n.d / engine.speed); stage.flash(n.m, engine.mode === 'demo' && !n.backing ? n.hand : 'auto'); },
     miss: n => stage.pop(n.m, 'Terlepas', 'bad'),
     end: finish,
   });
@@ -294,7 +342,7 @@ function frame(now) {
     $('g-score').textContent = engine.score;
     $('g-combo').textContent = engine.combo;
     $('g-acc').textContent = `${Math.round(engine.accuracy() * 100)}%`;
-  } else mini.draw({ pressed, solfa: prefs.solfa });
+  } else mini.draw({ pressed, solfa: prefs.solfa, marks: learn.active ? learn.marks : null, names: !learn.active });
   requestAnimationFrame(frame);
 }
 
@@ -357,7 +405,7 @@ $('i-save').onclick = async () => {
   $('search').value = ''; renderList(); renderSetup(); $('d-import').close();
 };
 
-renderList(); renderSetup();
+renderSetup(); showView(prefs.tab);
 mySongs().then(s => { own = s.reverse(); renderList(); renderSetup(); }).catch(() => {});
 piano.autoUsb();
 requestAnimationFrame(frame);

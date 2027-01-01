@@ -50,6 +50,12 @@ export function arrange(notes, tier) {
   return [...melody, ...oneLine(left, 0.6, low)].sort((a, b) => a.t - b.t || a.m - b.m);
 }
 
+// Not tangan kiri yang tidak dimainkan pengguna; komputer membunyikannya supaya lagu tetap ada bass.
+export function backing(notes, played) {
+  const key = n => `${n.t}:${n.m}`, mine = new Set(played.map(key));
+  return notes.filter(n => n.hand === 'L' && !mine.has(key(n))).map(n => ({ ...n, backing: true }));
+}
+
 // Skor kesukaran: kelajuan di bahagian sibuk, chord, key hitam, lompatan dan panjang lagu.
 export function difficulty(notes) {
   if (!notes.length) return 0;
