@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuts</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="library">
+  <header>
+    <h1>Tuts</h1>
+    <button id="status" class="status" data-state="off"><i></i><span>Sambung piano</span></button>
+  </header>
+
+  <div class="columns">
+    <section class="songs" aria-labelledby="songs-h">
+      <div class="row">
+        <h2 id="songs-h">Pilih lagu</h2>
+        <button id="import" class="quiet">Tambah fail MIDI</button>
+        <input id="file" type="file" accept=".mid,.midi,audio/midi" multiple hidden>
+      </div>
+      <form id="find" class="row">
+        <input id="search" type="search" placeholder="Cari lagu atau komposer, tekan Enter" aria-label="Cari lagu atau komposer">
+        <button>Cari online</button>
+      </form>
+      <div class="row filters">
+        <div id="tabs" class="tabs" role="group" aria-label="Tapis lagu">
+          <button type="button" data-tab="all">Semua</button>
+          <button type="button" data-tab="popular">Pilihan ramai</button>
+          <button type="button" data-tab="own">Lagu saya</button>
+        </div>
+        <label>Susun <select id="sort"><option value="easy">Mudah dulu</option><option value="hard">Susah dulu</option><option value="name">Nama A–Z</option></select></label>
+      </div>
+      <div id="scroll">
+        <ul id="list" class="list"></ul>
+        <section id="online" aria-labelledby="online-h">
+          <h3 id="online-h">Muzik klasik percuma dari Mutopia</h3>
+          <div id="composers" class="chips"></div>
+          <label><input type="checkbox" id="piano-only" checked> Lagu piano sahaja</label>
+          <p id="on-msg" role="status"></p>
+          <ul id="results" class="list"></ul>
+          <button id="more" class="quiet" hidden>Tunjuk lagi</button>
+        </section>
+      </div>
+    </section>
+
+    <form id="setup">
+      <div>
+        <h2 id="s-title"></h2>
+        <p id="s-info"></p>
+        <p id="s-credit" hidden><a target="_blank" rel="noopener"></a></p>
+      </div>
+      <fieldset class="seg"><legend>Tahap</legend>
+        <label><input type="radio" name="tier" value="easy"><span>Mudah</span></label>
+        <label><input type="radio" name="tier" value="medium"><span>Sederhana</span></label>
+        <label><input type="radio" name="tier" value="hard"><span>Susah</span></label>
+        <p id="s-tier"></p>
+      </fieldset>
+      <fieldset><legend>Cara main</legend>
+        <label><input type="radio" name="mode" value="wait"><span><b>Tunggu saya</b>Tiles berhenti sampai awak tekan betul</span></label>
+        <label><input type="radio" name="mode" value="rhythm"><span><b>Ikut rentak</b>Lagu jalan terus, tekan tepat pada masanya</span></label>
+        <label><input type="radio" name="mode" value="demo"><span><b>Dengar dulu</b>Komputer mainkan, awak tengok</span></label>
+      </fieldset>
+      <fieldset class="seg"><legend>Tangan</legend>
+        <label><input type="radio" name="hand" value="R"><span>Kanan</span></label>
+        <label><input type="radio" name="hand" value="L"><span>Kiri</span></label>
+        <label><input type="radio" name="hand" value="both"><span>Dua-dua</span></label>
+      </fieldset>
+      <label class="range">Kelajuan <output id="s-speed"></output>
+        <input type="range" name="speed" min="0.3" max="1.5" step="0.1"></label>
+      <details><summary>Tetapan lain</summary>
+        <label><input type="checkbox" name="solfa"> Tunjuk Do Re Mi, bukan C D E</label>
+        <label><input type="checkbox" name="anyOctave"> Terima oktaf mana-mana</label>
+        <label><input type="checkbox" name="full"> Tunjuk semua 88 key</label>
+        <label><input type="checkbox" name="echo"> Komputer berbunyi bila saya tekan piano</label>
+      </details>
+      <button class="primary" id="start">Mula main</button>
+      <button type="button" class="quiet" id="remove" hidden>Buang lagu ini</button>
+    </form>
+  </div>
+
+  <section class="tester" aria-label="Uji piano">
+    <p id="heard">Tekan mana-mana key pada piano untuk uji. Yang ditekan akan menyala di sini.</p>
+    <canvas id="mini"></canvas>
+  </section>
+</main>
+
+<main id="game" hidden>
+  <div class="bar">
+    <button id="back" class="quiet">Kembali</button>
+    <div class="now"><b id="g-title"></b><span id="g-mode"></span></div>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Kedudukan lagu">
+    <div class="stats"><span>Skor <b id="g-score">0</b></span><span>Combo <b id="g-combo">0</b></span><span>Tepat <b id="g-acc">100%</b></span></div>
+    <button id="pause" class="quiet">Jeda</button>
+    <button id="restart" class="quiet">Ulang</button>
+  </div>
+  <canvas id="stage"></canvas>
+  <p id="hint" role="status"></p>
+</main>
+
+<dialog id="d-connect">
+  <h2>Sambung piano</h2>
+  <p>Hidupkan Bluetooth pada piano dahulu. Tak perlu pair dalam Windows; terus sambung dari sini.</p>
+  <div class="choices">
+    <button id="c-ble"><b>Bluetooth</b>Cari piano yang menghantar MIDI</button>
+    <button id="c-usb"><b>Kabel USB</b>Paling stabil. Guna port “USB to Host” pada piano</button>
+  </div>
+  <p id="c-msg" class="msg" role="alert"></p>
+  <p>Piano tiada dalam senarai? Tutup app lain yang sedang guna piano itu (contohnya di telefon), atau <button id="c-all" class="link">tunjuk semua peranti Bluetooth</button>.</p>
+  <div class="row"><button id="c-off" class="quiet" hidden>Putuskan sambungan</button><button class="quiet close">Tutup</button></div>
+</dialog>
+
+<dialog id="d-import">
+  <h2>Tambah lagu</h2>
+  <label>Nama lagu <input id="i-name" maxlength="80"></label>
+  <p>Pilih bahagian yang awak nak mainkan.</p>
+  <ul id="i-parts"></ul>
+  <p id="i-msg" class="msg" role="alert"></p>
+  <div class="row"><button class="quiet close">Batal</button><button id="i-save" class="primary">Simpan lagu</button></div>
+</dialog>
+
+<dialog id="d-end">
+  <p id="e-stars" aria-live="polite"></p>
+  <h2 id="e-title"></h2>
+  <dl><div><dt>Skor</dt><dd id="e-score"></dd></div><div><dt>Ketepatan</dt><dd id="e-acc"></dd></div><div><dt>Combo terpanjang</dt><dd id="e-combo"></dd></div><div><dt>Salah / terlepas</dt><dd id="e-wrong"></dd></div></dl>
+  <div class="row"><button id="e-lib" class="quiet">Pilih lagu lain</button><button id="e-again" class="primary">Main lagi</button></div>
+</dialog>
+<div id="toast" role="alert"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
