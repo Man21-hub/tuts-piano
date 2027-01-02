@@ -6,11 +6,10 @@ import { staff } from './staff.js';
 import { GOAL, EMPTY, dateOf, xpFor, viewOn, award } from './progress.js';
 import * as sound from './sound.js';
 import { load, save } from './store.js';
+import { el, button, pretty } from './dom.js';
+import { Reader } from './reader.js';
 
-const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-const button = (text, cls, onclick) => { const b = el('button', text, cls); b.type = 'button'; b.onclick = onclick; return b; };
 const rich = text => { const p = el('p'); text.split('**').forEach((t, i) => p.append(i % 2 ? el('b', t) : t)); return p; };
-const pretty = (name, solfa) => solfa ? noteName(toMidi(name), true) : name.replace(/\d/, '').replace('#', '♯').replace('b', '♭');
 const shuffle = a => { const out = [...a]; for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; } return out; };
 const PRAISE = ['Betul!', 'Bagus!', 'Tepat!', 'Hebat!'];
 const HEARTS = 5;
@@ -18,8 +17,10 @@ const WAVE = [0, 46, 72, 46, 0, -46, -72, -46]; // lenggok laluan, px
 
 // Laluan pelajaran, dan pemain pelajaran: kad penerangan, latihan, nyawa, XP.
 export class Learn {
-  constructor({ path, stats, lesson, quit, solfa, onProgress, onLesson }) {
-    Object.assign(this, { path, stats, lesson, quit, solfa, onProgress, onLesson });
+  constructor({ path, stats, lesson, quit, solfa, anyOctave, onProgress, onLesson, onRound }) {
+    Object.assign(this, { path, stats, lesson, quit, solfa, anyOctave, onProgress, onLesson, onRound });
+    this.reader = new Reader(this);
+    this.reading = false;
     this.done = new Set(load('lessons', []).filter(id => LESSONS.some(l => l.id === id)));
     this.state = { ...EMPTY, ...load('learn', {}) };
     this.marks = new Map();
@@ -100,7 +101,7 @@ export class Learn {
     const tile = (value, label, cls) => { const d = el('div', null, `tile ${cls}`); d.append(el('b', value), el('span', label)); return d; };
     const goal = el('div', null, 'goal'), bar = this.bar(Math.min(1, s.today / GOAL));
     goal.append(el('h3', 'Matlamat hari ini'), bar, el('p', s.today >= GOAL ? `Tercapai! ${s.today} XP hari ini` : `${s.today}/${GOAL} XP`));
-    this.stats.replaceChildren(tile(s.streak, 'hari berturut', 'streak'), tile(s.xp, 'jumlah XP', 'xp'), goal);
+    this.stats.replaceChildren(tile(s.streak, 'hari berturut', 'streak'), tile(s.xp, 'jumlah XP', 'xp'), goal, this.reader.card());
   }
   bar(part) {
     const b = el('div', null, 'progress'), i = el('i');
@@ -116,22 +117,34 @@ export class Learn {
     this.cleared = 0;
     this.hearts = HEARTS;
     this.slipped = new Set(); // latihan yang pernah silap atau dilangkau
+    this.openFrame('Kemajuan pelajaran', 'Keluar dari pelajaran');
+    this.updateHead();
+    this.next();
+  }
+  startReading() {
+    this.stop(); sound.unlockSound(); this.marks.clear();
+    this.reading = true;
+    this.openFrame('Masa yang tinggal', 'Keluar dari latihan');
+    this.life.classList.add('count');
+    this.reader.start();
+  }
+
+  // Kepala, badan dan bar bawah; dikongsi oleh pelajaran dan latihan baca not.
+  openFrame(meterLabel, quitLabel) {
     this.inLesson = true;
     this.path.hidden = this.stats.hidden = true;
     this.lesson.hidden = false;
     this.onLesson(true);
 
     const head = el('div', null, 'l-head'), x = button('✕', 'icon', () => this.askQuit());
-    x.setAttribute('aria-label', 'Keluar dari pelajaran');
-    this.meter = this.bar(0);
-    this.meter.setAttribute('role', 'progressbar'); this.meter.setAttribute('aria-label', 'Kemajuan pelajaran');
+    x.setAttribute('aria-label', quitLabel);
+    this.meter = this.bar(this.reading ? 1 : 0);
+    this.meter.setAttribute('role', 'progressbar'); this.meter.setAttribute('aria-label', meterLabel);
     this.life = el('span', null, 'life');
     head.append(x, this.meter, this.life);
     this.body = el('div', null, 'l-body');
     this.foot = el('div', null, 'l-foot');
     this.lesson.replaceChildren(head, this.body, this.foot);
-    this.updateHead();
-    this.next();
   }
 
   updateHead() {
@@ -140,11 +153,11 @@ export class Learn {
     this.life.textContent = `♥ ${this.hearts}`;
     this.life.setAttribute('aria-label', `${this.hearts} nyawa`);
   }
-  askQuit() { if (this.cleared && this.queue.length && this.hearts) this.quit.showModal(); else this.exit(); }
+  askQuit() { if (!this.reading && this.cleared && this.queue.length && this.hearts) this.quit.showModal(); else this.exit(); }
   exit() {
     this.stop(); this.marks.clear();
     this.ex = this.task = null;
-    this.inLesson = false;
+    this.inLesson = this.reading = false;
     this.lesson.hidden = true; this.lesson.replaceChildren();
     this.path.hidden = this.stats.hidden = false;
     this.onLesson(false);
@@ -344,6 +357,7 @@ export class Learn {
   // Dipanggil bagi setiap key yang ditekan. Pulangkan warna kilat untuk keyboard.
   note(m) {
     if (!this.inLesson || this.quit.open) return null;
+    if (this.reading) return this.reader.note(m);
     if (this.taps) { this.taps.push(performance.now()); return 'ok'; }
     const { ex } = this;
     if (!ex || ex.done) return null;
@@ -400,11 +414,11 @@ export class Learn {
     this.body.replaceChildren(el('div', '♥', 'badge lost'), el('h2', 'Nyawa habis'), el('p', 'Baca semula kad penerangan, kemudian cuba lagi. Guna “Tunjuk key” bila tersekat.'));
     this.setFoot('', '', '', 'Cuba lagi', () => this.startLesson(this.current), button('Kembali ke laluan', 'quiet', () => this.exit()));
   }
+  earn(xp) { this.state = award(this.state, xp, dateOf()); save('learn', this.state); }
   finish() {
     const l = this.current, first = !this.done.has(l.id), perfect = !this.slipped.size, xp = xpFor(first, perfect);
     const was = viewOn(this.state, dateOf());
-    this.state = award(this.state, xp, dateOf());
-    save('learn', this.state);
+    this.earn(xp);
     this.done.add(l.id);
     save('lessons', [...this.done]);
     this.onProgress();

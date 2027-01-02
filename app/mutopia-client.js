@@ -1,4 +1,4 @@
-import { parseMidiFile, suggestRoles, buildNotes } from './midi-file.js';
+import { parseMidiFile, suggestRoles, buildNotes, buildBars } from './midi-file.js';
 
 async function api(path, params) {
   const r = await fetch(`/api/${path}?${new URLSearchParams(params)}`);
@@ -14,8 +14,8 @@ export async function fetchSongs(item) {
   for (const f of files) {
     try {
       const parts = parseMidiFile(Uint8Array.from(atob(f.data), c => c.charCodeAt(0)).buffer);
-      const notes = buildNotes(parts, suggestRoles(parts));
-      if (notes.length) songs.push({ id: `own-${crypto.randomUUID()}`, title: item.title, by: byline(item), notes, source: item.path, license: shortLicense(item.license), info: item.info });
+      const roles = suggestRoles(parts), notes = buildNotes(parts, roles);
+      if (notes.length) songs.push({ id: `own-${crypto.randomUUID()}`, title: item.title, by: byline(item), notes, bars: buildBars(parts, roles), source: item.path, license: shortLicense(item.license), info: item.info });
     } catch { /* langkau bahagian yang rosak */ }
   }
   if (!songs.length) throw new Error('tiada not');

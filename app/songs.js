@@ -81,5 +81,7 @@ export function parsePart(text, hand, bpm) {
 export const SONGS = DEFS.map(s => {
   const r = parsePart(s.R, 'R', s.bpm), l = parsePart(s.L, 'L', s.bpm);
   return { id: s.id, title: s.title, by: s.by, level: s.level, bar: s.bar, pickup: s.pickup || 0,
+    // Masa mula setiap bar; not pickup dikira sebahagian daripada bar pertama.
+    bars: Array.from({ length: Math.round((r.beats - (s.pickup || 0)) / s.bar) }, (_, i) => i && ((s.pickup || 0) + i * s.bar) * 60 / s.bpm),
     beats: [r.beats, l.beats], notes: tidy([...r.notes, ...l.notes]) };
 });

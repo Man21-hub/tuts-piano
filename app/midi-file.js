@@ -7,6 +7,7 @@ export function parseMidiFile(buffer) {
   if (tag(0) !== 'MThd') throw new Error('Ini bukan fail MIDI (.mid) yang sah.');
   const count = v.getUint16(10), division = v.getUint16(12);
   const tempos = [{ tick: 0, us: 500000 }];
+  const meters = [{ tick: 0, num: 4, den: 4 }]; // 4/4 jika fail tidak menyatakannya
   const parts = new Map();
   let p = 8 + v.getUint32(4);
 
@@ -32,6 +33,7 @@ export function parseMidiFile(buffer) {
       if (status === 0xff) {
         const type = v.getUint8(pos++), len = varlen();
         if (type === 0x51 && len === 3) tempos.push({ tick, us: v.getUint8(pos) << 16 | v.getUint16(pos + 1) });
+        if (type === 0x58 && len >= 2 && v.getUint8(pos) && v.getUint8(pos + 1) < 7) meters.push({ tick, num: v.getUint8(pos), den: 2 ** v.getUint8(pos + 1) });
         if (type === 0x03 && !name) name = new TextDecoder().decode(new Uint8Array(buffer, pos, Math.min(len, end - pos))).trim();
         pos += len;
       } else if (status === 0xf0 || status === 0xf7) {
@@ -77,6 +79,18 @@ export function parseMidiFile(buffer) {
     notes: pt.raw.map(n => { const t = toSec(n.tick); return { t, d: Math.max(0.05, toSec(n.end) - t), m: n.m }; }),
   }));
   if (!out.length) throw new Error('Fail MIDI ini tiada not untuk dimainkan.');
+  out.bars = smpte ? [] : barTicks(meters, division, [...parts.values()].reduce((m, pt) => pt.raw.reduce((k, n) => Math.max(k, n.end), m), 0)).map(toSec);
+  return out;
+}
+
+// Tick permulaan setiap bar. Tanda masa baru sentiasa memulakan bar baru.
+function barTicks(meters, division, end) {
+  meters.sort((a, b) => a.tick - b.tick);
+  const out = [];
+  meters.forEach((x, i) => {
+    const stop = Math.min(end, meters[i + 1]?.tick ?? Infinity), step = Math.max(1, division * 4 * x.num / x.den);
+    for (let t = x.tick; t < stop && out.length < 5000; t += step) out.push(t);
+  });
   return out;
 }
 
@@ -102,4 +116,11 @@ export function buildNotes(parts, roles) {
     q.notes.map(n => ({ ...n, hand: roles[i] === 'split' ? (n.m >= 60 ? 'R' : 'L') : roles[i] })));
   const start = all.reduce((m, n) => Math.min(m, n.t), Infinity);
   return tidy(all.map(n => ({ ...n, t: n.t - start })));
+}
+
+// Masa mula bar, dianjak sama seperti buildNotes. Bar kosong sebelum not pertama dibuang.
+export function buildBars(parts, roles) {
+  const start = parts.reduce((m, q, i) => roles[i] === 'off' ? m : q.notes.reduce((k, n) => Math.min(k, n.t), m), Infinity);
+  const bars = (parts.bars || []).map(t => Math.max(0, t - start));
+  return bars.slice(Math.max(0, bars.findLastIndex(t => t < 1e-3)));
 }

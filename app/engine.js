@@ -1,20 +1,23 @@
 // Peraturan permainan tanpa DOM, supaya boleh diuji dalam Node.
 // Masa nota dalam saat lagu; tetingkap ketepatan dalam saat sebenar.
-const PERFECT = 0.08, GOOD = 0.2, EARLY_WAIT = 0.8, LEAD = 2.5;
+const PERFECT = 0.08, GOOD = 0.2, EARLY_WAIT = 0.8, LEAD = 2.5, LOOP_LEAD = 1.5;
 
 export class Engine {
   constructor(song, { mode = 'wait', hand = 'both', speed = 1, anyOctave = false } = {}, on = {}) {
     Object.assign(this, { mode, speed, anyOctave, on });
     this.notes = song.notes.map(n => ({ ...n, mine: mode !== 'demo' && !n.backing && (hand === 'both' || n.hand === hand), state: 'pending' }));
     this.duration = this.notes.reduce((m, n) => Math.max(m, n.t + n.d), 0);
+    this.range = null; // [mula, tamat] dalam saat lagu semasa mengulang satu bahagian
     this.seek(0);
   }
 
   seek(t) {
-    this.time = t - LEAD * this.speed;
-    for (const n of this.notes) n.state = n.t < t - 1e-6 ? 'skipped' : 'pending';
+    const end = this.range ? this.range[1] : Infinity;
+    this.time = t - (this.range ? LOOP_LEAD : LEAD) * this.speed;
+    for (const n of this.notes) { n.state = n.t < t - 1e-3 || n.t >= end - 1e-3 ? 'skipped' : 'pending'; n.wait = 0; n.off = 0; }
+    this.slips = []; // tekanan salah: { t, want, got }
     this.total = this.notes.filter(n => n.mine && n.state === 'pending').length;
-    Object.assign(this, { score: 0, combo: 0, maxCombo: 0, hits: 0, perfect: 0, missed: 0, wrong: 0, head: 0, chase: -Infinity, waiting: false, finished: false });
+    Object.assign(this, { score: 0, combo: 0, maxCombo: 0, hits: 0, perfect: 0, missed: 0, wrong: 0, waited: 0, head: 0, chase: -Infinity, waiting: false, finished: false });
   }
 
   firstMine() {
@@ -41,6 +44,7 @@ export class Engine {
         next = Math.max(this.time, first.t);
         autoLimit = first.t - 1e-4; // iringan masuk serentak dengan tekanan pengguna
         this.waiting = true;
+        if (this.hits) { this.waited += dt; first.wait += dt; } // masa mencari key, tidak termasuk not pertama
       }
     }
     this.time = next;
@@ -54,7 +58,8 @@ export class Engine {
         n.state = 'missed'; this.missed++; this.combo = 0; this.on.miss?.(n);
       }
     }
-    if (this.time > this.duration + 0.8 * this.speed) { this.finished = true; this.on.end?.(); }
+    // Gelung tamat sebaik sahaja not terakhirnya tidak boleh dikejar lagi.
+    if (this.time > (this.range ? this.range[1] + GOOD * this.speed : this.duration + 0.8 * this.speed)) { this.finished = true; this.on.end?.(); }
   }
 
   press(m) {
@@ -76,10 +81,14 @@ export class Engine {
     }
     if (!hit) {
       if (ahead > 0.6) return null; // tekanan bebas semasa senyap
+      // Dalam chord, not terdekat dianggap yang dimaksudkan.
+      const want = this.targets().reduce((a, b) => Math.abs(b.m - m) < Math.abs(a.m - m) ? b : a).m;
+      this.slips.push({ t: first.t, want, got: m });
       this.wrong++; this.combo = 0;
       return { type: 'wrong' };
     }
-    const off = Math.abs(hit.t - this.time) / this.speed;
+    hit.off = (this.time - hit.t) / this.speed; // negatif = awal
+    const off = Math.abs(hit.off);
     const type = this.mode === 'wait' || off <= PERFECT ? 'perfect' : 'good';
     hit.state = 'hit';
     if (this.mode === 'wait') this.chase = hit.t;
