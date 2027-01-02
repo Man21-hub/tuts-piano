@@ -112,6 +112,8 @@ Skor ialah bilangan not yang betul pada tekanan pertama; oktaf mesti betul kecua
 - **Pilihan ramai**: lagu piano terkenal yang dipilih tangan (`app/popular.js`), bukan statistik pengguna.
 - **Cari online**: muzik klasik dari [Mutopia Project](https://www.mutopiaproject.org/). Lesen setiap lagu dipaparkan dalam app.
 - **Tambah fail MIDI**: fail `.mid` sendiri. Lagu disimpan dalam browser sahaja.
+  Jika kedua-dua tangan ada dalam satu track, **Bahagi dua tangan** meneka tangan setiap not daripada gerakan, regangan dan lintasan tangan
+  (`app/hands.js`). Ini anggaran; fail dengan track berasingan untuk setiap tangan lebih tepat. Lagu lama perlu ditambah semula.
 
 ## Rupa
 

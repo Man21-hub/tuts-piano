@@ -1,4 +1,5 @@
 import { tidy } from './notes.js';
+import { leftHand } from './hands.js';
 
 // Baca fail .mid. Pulangkan bahagian (satu per track + channel) dengan masa dalam saat.
 export function parseMidiFile(buffer) {
@@ -94,7 +95,7 @@ function barTicks(meters, division, end) {
   return out;
 }
 
-// Cadangan tangan: 1 bahagian = belah di C tengah; 2 = tinggi kanan, rendah kiri;
+// Cadangan tangan: 1 bahagian = dibahagi oleh leftHand(); 2 = tinggi kanan, rendah kiri;
 // lebih = guna yang bernama piano jika ada, jika tidak bahagian pertama sahaja.
 export function suggestRoles(parts) {
   const pick = list => {
@@ -112,8 +113,9 @@ export function suggestRoles(parts) {
 }
 
 export function buildNotes(parts, roles) {
+  const left = leftHand(parts.flatMap((q, i) => roles[i] === 'split' ? q.notes : []));
   const all = parts.flatMap((q, i) => roles[i] === 'off' ? [] :
-    q.notes.map(n => ({ ...n, hand: roles[i] === 'split' ? (n.m >= 60 ? 'R' : 'L') : roles[i] })));
+    q.notes.map(n => ({ ...n, hand: roles[i] === 'split' ? (left.has(n) ? 'L' : 'R') : roles[i] })));
   const start = all.reduce((m, n) => Math.min(m, n.t), Infinity);
   return tidy(all.map(n => ({ ...n, t: n.t - start })));
 }
