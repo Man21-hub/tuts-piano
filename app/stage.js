@@ -1,10 +1,12 @@
 import { isBlack, noteName, fullName } from './notes.js';
 
-const COL = {
-  bg: '#101a18', lane: '#16231f', line: '#21332d', ink: '#0d1412', text: '#e9efe9',
-  R: '#f5b83d', L: '#4fc3b5', auto: '#3a4d47', ok: '#7ddc6f', bad: '#f0604d', felt: '#a8322b',
-  white: '#f4f1e8', whiteEdge: '#c9c4b5', black: '#1b1b1d',
-};
+// Warna dibaca daripada token CSS tema semasa (style.css).
+const TOKENS = { bg: 'feature', ink: 'feature', lane: 'lane', line: 'rule', auto: 'backing', R: 'right', L: 'left', ok: 'good', bad: 'wrong', felt: 'accent', white: 'key', black: 'key-black', label: 'key-ink', gap: 'shell', onBlack: 'on-dark' };
+const COL = {};
+export function setStageTheme() {
+  const css = getComputedStyle(document.documentElement);
+  for (const k in TOKENS) COL[k] = css.getPropertyValue(`--${TOKENS[k]}`).trim();
+}
 const LOOKAHEAD = 3; // saat sebenar dari atas skrin ke keyboard
 
 export function rangeFor(notes, full) {
@@ -84,7 +86,7 @@ export class Stage {
       if (!k) continue;
       const a = (now - p.at) / 650;
       g.globalAlpha = 1 - a; g.fillStyle = COL[p.kind];
-      g.font = '700 17px "Segoe UI Variable Display","Segoe UI",sans-serif';
+      g.font = '700 17px Outfit, system-ui, sans-serif';
       g.fillText(p.text, Math.max(40, Math.min(w - 40, k.x + k.w / 2)), ky - 24 - a * 34);
     }
     g.globalAlpha = 1;
@@ -111,7 +113,7 @@ export class Stage {
       if (main && tw > 13) {
         const label = noteName(n.m, solfa), size = Math.min(17, tw / (label.length * .68));
         g.fillStyle = COL.ink;
-        g.font = `700 ${size}px "Segoe UI Variable Text","Segoe UI",sans-serif`;
+        g.font = `700 ${size}px Outfit, system-ui, sans-serif`;
         g.fillText(label, x + tw / 2, bottom - 7);
       }
     }
@@ -120,6 +122,7 @@ export class Stage {
 
   drawKeys(pressed, guide, solfa, now, names) {
     const { g, ky, kh, w } = this;
+    g.fillStyle = COL.gap; g.fillRect(0, ky, w, kh);
     const pulse = .72 + .28 * Math.sin(now / 160);
     for (const black of [false, true]) for (const [m, k] of this.keys) {
       if (isBlack(m) !== black) continue;
@@ -136,13 +139,13 @@ export class Stage {
         else { tint = COL[f.kind]; alpha = pressed.has(m) ? 1 : 1 - a; }
       }
       if (tint) { g.globalAlpha = alpha; g.fillStyle = tint; g.fill(); g.globalAlpha = 1; }
-      if (black) { g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke(); }
+      if (black) { g.strokeStyle = COL.gap; g.lineWidth = 1; g.stroke(); }
       const show = guide.has(m) || pressed.has(m) || (names && m % 12 === 0);
       if (show && k.w > 11) {
         const label = m % 12 === 0 && !solfa ? fullName(m) : noteName(m, solfa);
         g.textAlign = 'center';
-        g.fillStyle = black && !tint ? '#fff' : tint ? COL.ink : '#8a8577';
-        g.font = `700 ${Math.min(15, k.w / (label.length * .68))}px "Segoe UI Variable Text","Segoe UI",sans-serif`;
+        g.fillStyle = black && !tint ? COL.onBlack : tint ? COL.ink : COL.label;
+        g.font = `700 ${Math.min(15, k.w / (label.length * .68))}px Outfit, system-ui, sans-serif`;
         g.fillText(label, k.x + k.w / 2, ky + h - 10);
       }
     }

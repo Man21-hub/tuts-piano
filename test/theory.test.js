@@ -5,6 +5,7 @@ import { Exercise, judgeTaps, onsetsOf } from '../app/exercise.js';
 import { parsePart, SONGS } from '../app/songs.js';
 import { toMidi } from '../app/notes.js';
 import { arrange, backing } from '../app/arrange.js';
+import { award, viewOn, xpFor, EMPTY } from '../app/progress.js';
 import { Engine } from '../app/engine.js';
 
 test('Kursus: semua notasi sah dan setiap latihan boleh disiapkan ikut petunjuk', () => {
@@ -13,6 +14,9 @@ test('Kursus: semua notasi sah dan setiap latihan boleh disiapkan ikut petunjuk'
     parsePart(l.listen, 'R', 100);
     for (const s of [l.keys, l.staff]) if (s) s.split(' ').map(toMidi);
     for (const t of l.tasks) {
+      if (t.type === 'ear') { parsePart(t.play, 'R', 90); assert.equal(new Set(t.options).size, 3, t.ask); continue; }
+      if (t.type === 'match') { for (const k of [0, 1]) assert.equal(new Set(t.pairs.map(p => p[k])).size, t.pairs.length, t.ask); assert.ok(t.pairs.every(p => p.length === 2)); continue; }
+      if (t.type === 'order') { assert.ok(new Set(t.items).size > 1, t.ask); continue; }
       if (t.type === 'quiz') { assert.equal(new Set(t.options).size, 3, t.ask); continue; }
       if (t.type === 'tap') { const e = onsetsOf(t.pattern); assert.ok(judgeTaps(e, e).pass); continue; }
       const x = new Exercise(t);
@@ -24,7 +28,7 @@ test('Kursus: semua notasi sah dan setiap latihan boleh disiapkan ikut petunjuk'
 test('Kursus: skala ikut resipi semitone', () => {
   const gaps = s => s.split(' ').map(toMidi).map((m, i, a) => i ? m - a[i - 1] : 0).slice(1).join('');
   const all = LESSONS.flatMap(l => l.tasks);
-  for (const t of all.filter(t => /^Skala . major/.test(t.ask))) assert.equal(gaps(t.notes), '2212221', t.ask);
+  for (const t of all.filter(t => /^Skala . major$/.test(t.ask))) assert.equal(gaps(t.notes), '2212221', t.ask);
   const of = ask => gaps(all.find(t => t.ask === ask).notes);
   assert.equal(of('A natural minor'), '2122122'); assert.equal(of('D Dorian'), '2122212'); assert.equal(of('C Mixolydian'), '2212212');
 });
@@ -51,4 +55,13 @@ test('Bass: tahap mudah membunyikan semua not kiri, pengguna hanya main melodi',
   for (let i = 0; i < 20000 && !e.finished; i++) { e.tick(.016); if (e.waiting) e.targets().forEach(n => e.press(n.m)); }
   assert.equal(e.hits, easy.length); assert.equal(heard.length, back.length);
   assert.equal(backing(s.notes, arrange(s.notes, 'hard')).length, 0);
+});
+test('XP dan streak: bertambah sekali sehari, tamat jika terlepas sehari', () => {
+  let s = award(EMPTY, xpFor(true, true), '2026-12-30');
+  assert.deepEqual(s, { xp: 15, today: 15, streak: 1, last: '2026-12-30' });
+  s = award(s, 10, '2026-12-30'); assert.equal(s.streak, 1); assert.equal(s.today, 25);
+  s = award(award(s, 10, '2026-12-31'), 5, '2027-01-01'); // merentas tahun
+  assert.equal(s.streak, 3); assert.equal(s.today, 5); assert.equal(s.xp, 40);
+  assert.equal(viewOn(s, '2027-01-02').streak, 3); assert.equal(viewOn(s, '2027-01-03').streak, 0);
+  assert.equal(award(s, 5, '2027-01-03').streak, 1);
 });

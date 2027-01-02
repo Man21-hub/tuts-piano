@@ -1,42 +1,55 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="ms" data-t="ungu">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tuts</title>
 <link rel="icon" href="icon.svg">
+<script>try { const t = JSON.parse(localStorage.getItem('tuts.prefs')).theme; if (['merah', 'vinil'].includes(t)) document.documentElement.dataset.t = t; } catch {}</script>
+<link rel="preload" href="fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="library">
   <nav id="side" aria-label="Menu utama">
-    <h1>Tuts</h1>
+    <h1><button type="button" id="home" title="Semua lagu">Tuts</button></h1>
     <div id="nav">
-      <h2>Lagu</h2>
-      <button type="button" data-tab="all">Semua lagu</button>
-      <button type="button" data-tab="popular">Pilihan ramai</button>
-      <button type="button" data-tab="fav">Kegemaran <small id="n-fav"></small></button>
-      <button type="button" data-tab="own">Lagu saya <small id="n-own"></small></button>
-      <button type="button" data-tab="online">Cari online</button>
-      <h2>Belajar</h2>
-      <button type="button" data-tab="learn">Teori muzik <small id="n-learn"></small></button>
+      <button type="button" data-tab="all" title="Utama"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg><span>Utama</span></button>
+      <button type="button" data-tab="fav" title="Kegemaran"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20z"/></svg><span>Kegemaran</span> <small id="n-fav"></small></button>
+      <button type="button" data-tab="own" title="Lagu saya"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="17" r="3"/><circle cx="17" cy="15" r="3"/><path d="M11 17V6l9-2v11" fill="none"/></svg><span>Lagu saya</span> <small id="n-own"></small></button>
+      <button type="button" data-tab="learn" title="Teori muzik"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7c-2-2-5-2-8-2v13c3 0 6 0 8 2 2-2 5-2 8-2V5c-3 0-6 0-8 2z"/></svg><span>Teori muzik</span> <small id="n-learn"></small></button>
     </div>
-    <button id="status" class="status" data-state="off"><i></i><span>Sambung piano</span></button>
   </nav>
+
+  <header id="top">
+    <button type="button" id="side-toggle" class="icon" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <h2 id="songs-h"></h2>
+    <div id="themes" role="group" aria-label="Tema"><button type="button" data-t="ungu" title="Tema Ungu" aria-label="Tema Ungu"></button><button type="button" data-t="merah" title="Tema Merah" aria-label="Tema Merah"></button><button type="button" data-t="vinil" title="Tema Vinil" aria-label="Tema Vinil"></button></div>
+    <button type="button" id="status" class="status" data-state="off"><i></i><span>Sambung piano</span></button>
+    <button type="button" id="import" class="quiet">Tambah fail MIDI</button>
+    <button type="button" id="to-songs" class="quiet" hidden>Pilih lagu</button>
+    <input id="file" type="file" accept=".mid,.midi,audio/midi" multiple hidden>
+  </header>
 
   <div id="v-songs" class="columns">
     <section class="songs" aria-labelledby="songs-h">
-      <div class="row">
-        <h2 id="songs-h"></h2>
-        <button id="import" class="quiet">Tambah fail MIDI</button>
-        <input id="file" type="file" accept=".mid,.midi,audio/midi" multiple hidden>
+      <div id="scroll">
+      <div id="hero">
+        <h2>Lagu awak, di hujung jari</h2>
+        <p>Sedia dimainkan: <span id="h-song"></span></p>
+        <button form="setup">Main sekarang</button>
+        <svg viewBox="8 22 340 302" aria-hidden="true"><g transform="matrix(.866 .5 0 1 21.0 184.0)"><rect width="238" height="20" fill="var(--feature)"/></g><g transform="matrix(.866 -.5 0 1 227.1 303.0)"><rect width="112" height="20" fill="var(--shell)"/></g><g transform="matrix(.866 .5 -.866 .5 118 128)"><rect width="238" height="112" fill="var(--feature)"/><rect x="1" y="1" width="32" height="110" rx="3" fill="var(--key)"/><rect x="35" y="1" width="32" height="110" rx="3" fill="var(--hi)"/><rect x="69" y="1" width="32" height="110" rx="3" fill="var(--key)"/><rect x="103" y="1" width="32" height="110" rx="3" fill="var(--key)"/><rect x="137" y="1" width="32" height="110" rx="3" fill="var(--hi)"/><rect x="171" y="1" width="32" height="110" rx="3" fill="var(--key)"/><rect x="205" y="1" width="32" height="110" rx="3" fill="var(--key)"/><rect x="24" width="20" height="66" rx="2" fill="var(--feature)"/><rect x="58" width="20" height="66" rx="2" fill="var(--feature)"/><rect x="126" width="20" height="66" rx="2" fill="var(--feature)"/><rect x="160" width="20" height="66" rx="2" fill="var(--feature)"/><rect x="194" width="20" height="66" rx="2" fill="var(--feature)"/></g><g transform="matrix(.866 .5 0 1 77.3 58.5)"><rect width="24" height="62" rx="7" fill="var(--hi)"/><rect width="7" height="62" rx="3.5" fill="var(--glow)" opacity=".55"/></g><g transform="matrix(.866 .5 0 1 165.6 111.5)"><rect width="24" height="84" rx="7" fill="var(--hi)"/><rect width="7" height="84" rx="3.5" fill="var(--glow)" opacity=".55"/></g><g transform="matrix(.866 .5 0 1 224.5 151.5)"><rect width="24" height="40" rx="7" fill="var(--hi)"/><rect width="7" height="40" rx="3.5" fill="var(--glow)" opacity=".55"/></g><g transform="translate(0 -8)" fill="var(--mark)" stroke="var(--mark)" stroke-width="4" stroke-linecap="round"><ellipse cx="160" cy="66" rx="9" ry="7"/><path d="M167 64V30l16 8" fill="none"/></g></svg>
+      </div>
+      <div id="tabs">
+        <button type="button" data-tab="all"><span class="art" data-k="1"></span>Semua lagu</button>
+        <button type="button" data-tab="popular"><span class="art" data-k="2"></span>Pilihan ramai</button>
+        <button type="button" data-tab="online"><span class="art" data-k="4"></span>Cari online</button>
       </div>
       <form id="find" class="row">
         <input id="search" type="search" aria-label="Cari lagu atau komposer">
         <button>Cari online</button>
-        <label id="sorting">Susun <select id="sort"><option value="easy">Mudah dulu</option><option value="hard">Susah dulu</option><option value="name">Nama A–Z</option></select></label>
+        <label id="sorting"><span class="sr">Susun</span> <select id="sort"><option value="easy">Mudah dulu</option><option value="hard">Susah dulu</option><option value="name">Nama A–Z</option></select></label>
       </form>
-      <div id="scroll">
         <ul id="list" class="list"></ul>
         <section id="online" hidden>
           <p>Muzik klasik percuma dari Mutopia. Taip nama lagu, atau pilih komposer.</p>
@@ -50,10 +63,14 @@
     </section>
 
     <form id="setup">
-      <div>
+      <div class="opts">
+      <div class="head">
+        <div class="obj" aria-hidden="true"><span class="disc"><span class="art" id="s-art"></span></span><i class="arm"></i><b class="left" id="s-left"></b></div>
+        <div>
         <h2 id="s-title"></h2>
         <p id="s-info"></p>
         <p id="s-credit" hidden><a target="_blank" rel="noopener"></a></p>
+        </div>
         <button type="button" id="s-fav" class="heart"></button>
       </div>
       <fieldset class="seg"><legend>Tahap</legend>
@@ -81,14 +98,19 @@
         <label><input type="checkbox" name="full"> Tunjuk semua 88 key</label>
         <label><input type="checkbox" name="echo"> Komputer berbunyi bila saya tekan piano</label>
       </details>
-      <button class="primary" id="start">Mula main</button>
-      <button type="button" class="quiet" id="remove" hidden>Buang lagu ini</button>
+      </div>
+      <div class="foot">
+        <span id="s-now"></span>
+        <button class="primary" id="start">Mula main</button>
+        <button type="button" class="quiet" id="remove" hidden>Buang lagu</button>
+      </div>
     </form>
   </div>
 
-  <div id="v-learn" class="columns" hidden>
-    <div id="l-list" aria-label="Senarai pelajaran"></div>
-    <article id="l-lesson"></article>
+  <div id="v-learn" hidden>
+    <div id="l-path" aria-label="Laluan pelajaran"></div>
+    <aside id="l-stats" aria-label="Kemajuan"></aside>
+    <section id="l-lesson" aria-label="Pelajaran" hidden></section>
   </div>
 
   <section class="tester" aria-label="Uji piano">
@@ -100,6 +122,7 @@
 <main id="game" hidden>
   <div class="bar">
     <button id="back" class="quiet">Kembali</button>
+    <div class="obj" aria-hidden="true"><span class="disc"><span class="art" id="g-art"></span></span><i class="arm"></i><b class="left" id="g-left"></b></div>
     <div class="now"><b id="g-title"></b><span id="g-mode"></span></div>
     <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Kedudukan lagu">
     <div class="stats"><span>Skor <b id="g-score">0</b></span><span>Combo <b id="g-combo">0</b></span><span>Tepat <b id="g-acc">100%</b></span></div>
@@ -136,6 +159,11 @@
   <h2 id="e-title"></h2>
   <dl><div><dt>Skor</dt><dd id="e-score"></dd></div><div><dt>Ketepatan</dt><dd id="e-acc"></dd></div><div><dt>Combo terpanjang</dt><dd id="e-combo"></dd></div><div><dt>Salah / terlepas</dt><dd id="e-wrong"></dd></div></dl>
   <div class="row"><button id="e-lib" class="quiet">Pilih lagu lain</button><button id="e-again" class="primary">Main lagi</button></div>
+</dialog>
+<dialog id="d-quit">
+  <h2>Keluar dari pelajaran?</h2>
+  <p>Kemajuan dalam pelajaran ini akan hilang.</p>
+  <div class="row"><button id="q-leave" class="quiet">Keluar</button><button class="primary close">Teruskan belajar</button></div>
 </dialog>
 <div id="toast" role="alert"></div>
 <script type="module" src="main.js"></script>
