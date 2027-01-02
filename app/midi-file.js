@@ -96,7 +96,7 @@ function barTicks(meters, division, end) {
 }
 
 // Cadangan tangan: 1 bahagian = dibahagi oleh leftHand(); 2 = tinggi kanan, rendah kiri;
-// lebih = guna yang bernama piano jika ada, jika tidak bahagian pertama sahaja.
+// lebih = guna yang bernama piano jika ada, jika tidak melodi di kanan dan iringan rendah di kiri.
 export function suggestRoles(parts) {
   const pick = list => {
     if (list.length === 1) return new Map([[list[0], 'split']]);
@@ -106,10 +106,22 @@ export function suggestRoles(parts) {
   let chosen = parts;
   if (parts.length > 2) {
     const piano = parts.filter(q => /piano|right|left|kanan|kiri|^(up|upper|down|lower)\b/i.test(q.name)).slice(0, 2);
-    chosen = piano.length ? piano : [parts[0]];
+    chosen = piano.length ? piano : melodyAndBass(parts);
   }
   const roles = pick(chosen);
   return parts.map(q => roles.get(q) || 'off');
+}
+
+// Lagu banyak alat. Bahagian yang jarang berbunyi diketepikan. Melodi: yang bernama begitu, atau yang pertama di separuh
+// atas (skor biasanya bermula dengan alat melodi). Iringan: yang paling rendah, tetapi elakkan alat bass (purata bawah E2)
+// jika ada pilihan lain, kerana notnya sedikit dan terlalu rendah untuk piano.
+function melodyAndBass(parts) {
+  const most = Math.max(...parts.map(q => q.notes.length)), busy = parts.filter(q => q.notes.length >= most * 0.3);
+  const mean = busy.reduce((s, q) => s + q.avg, 0) / busy.length;
+  const melody = busy.find(q => /melod|vocal|voice|lead|vokal/i.test(q.name)) || busy.find(q => q.avg >= mean) || busy[0];
+  const below = busy.filter(q => q.avg < melody.avg - 3).sort((a, b) => a.avg - b.avg);
+  const bass = below.find(q => q.avg >= 40) || below[0];
+  return bass ? [melody, bass] : [melody];
 }
 
 export function buildNotes(parts, roles) {
